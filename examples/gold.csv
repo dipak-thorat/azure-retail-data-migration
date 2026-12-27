@@ -1,0 +1,7 @@
+business_date,product_category,record_count,total_cents
+2025-01-01,Electronics,1,12500
+2025-01-01,Grocery,1,4050
+2025-01-02,Clothing,1,7525
+2025-01-02,Electronics,1,20000
+2025-01-03,Clothing,1,6000
+2025-01-03,Grocery,1,3000

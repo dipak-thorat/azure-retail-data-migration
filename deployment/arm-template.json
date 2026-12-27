@@ -1,0 +1,508 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "factoryName": {
+      "type": "string"
+    },
+    "workspaceUrl": {
+      "type": "string"
+    },
+    "workspaceResourceId": {
+      "type": "string"
+    },
+    "clusterId": {
+      "type": "string"
+    },
+    "storageAccount": {
+      "type": "string"
+    },
+    "container": {
+      "type": "string"
+    },
+    "controlServer": {
+      "type": "string"
+    },
+    "controlDatabase": {
+      "type": "string"
+    },
+    "catalog": {
+      "type": "string"
+    },
+    "schema": {
+      "type": "string"
+    },
+    "notebookPath": {
+      "type": "string"
+    },
+    "keyVaultUrl": {
+      "type": "string"
+    },
+    "sqlServer": {
+      "type": "string"
+    },
+    "sqlDatabase": {
+      "type": "string"
+    },
+    "sqlUser": {
+      "type": "string"
+    },
+    "sqlPasswordSecret": {
+      "type": "string"
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.DataFactory/factories",
+      "apiVersion": "2018-06-01",
+      "name": "[parameters('factoryName')]",
+      "location": "[resourceGroup().location]",
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "properties": {}
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/linkedServices",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/LS_Storage')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]"
+      ],
+      "properties": {
+        "type": "AzureBlobFS",
+        "typeProperties": {
+          "url": "[concat('https://',parameters('storageAccount'),'.dfs.core.windows.net')]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/linkedServices",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/LS_Control')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]"
+      ],
+      "properties": {
+        "type": "AzureSqlDatabase",
+        "typeProperties": {
+          "server": "[parameters('controlServer')]",
+          "database": "[parameters('controlDatabase')]",
+          "authenticationType": "SystemAssignedManagedIdentity",
+          "encrypt": "mandatory",
+          "trustServerCertificate": false
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/linkedServices",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/LS_Databricks')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]"
+      ],
+      "properties": {
+        "type": "AzureDatabricks",
+        "typeProperties": {
+          "domain": "[parameters('workspaceUrl')]",
+          "authentication": "MSI",
+          "workspaceResourceId": "[parameters('workspaceResourceId')]",
+          "existingClusterId": "[parameters('clusterId')]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/datasets",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/DS_Control')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]",
+        "[resourceId('Microsoft.DataFactory/factories/linkedServices',parameters('factoryName'),'LS_Control')]"
+      ],
+      "properties": {
+        "linkedServiceName": {
+          "referenceName": "LS_Control",
+          "type": "LinkedServiceReference"
+        },
+        "type": "AzureSqlTable",
+        "typeProperties": {
+          "schema": "dbo",
+          "table": "watermark"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/integrationRuntimes",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/SHIR')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]"
+      ],
+      "properties": {
+        "type": "SelfHosted"
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/linkedServices",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/LS_KeyVault')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]"
+      ],
+      "properties": {
+        "type": "AzureKeyVault",
+        "typeProperties": {
+          "baseUrl": "[parameters('keyVaultUrl')]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/linkedServices",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/LS_ClientSQL')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]",
+        "[resourceId('Microsoft.DataFactory/factories/linkedServices',parameters('factoryName'),'LS_KeyVault')]",
+        "[resourceId('Microsoft.DataFactory/factories/integrationRuntimes',parameters('factoryName'),'SHIR')]"
+      ],
+      "properties": {
+        "type": "SqlServer",
+        "typeProperties": {
+          "server": "[parameters('sqlServer')]",
+          "database": "[parameters('sqlDatabase')]",
+          "authenticationType": "SQL",
+          "userName": "[parameters('sqlUser')]",
+          "password": {
+            "type": "AzureKeyVaultSecret",
+            "store": {
+              "referenceName": "LS_KeyVault",
+              "type": "LinkedServiceReference"
+            },
+            "secretName": "[parameters('sqlPasswordSecret')]"
+          },
+          "encrypt": "mandatory",
+          "trustServerCertificate": false
+        },
+        "connectVia": {
+          "referenceName": "SHIR",
+          "type": "IntegrationRuntimeReference"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/datasets",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/DS_Source')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]",
+        "[resourceId('Microsoft.DataFactory/factories/linkedServices',parameters('factoryName'),'LS_ClientSQL')]"
+      ],
+      "properties": {
+        "linkedServiceName": {
+          "referenceName": "LS_ClientSQL",
+          "type": "LinkedServiceReference"
+        },
+        "type": "SqlServerTable",
+        "typeProperties": {
+          "schema": "dbo",
+          "table": "sales"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/datasets",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/DS_Bronze')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]",
+        "[resourceId('Microsoft.DataFactory/factories/linkedServices',parameters('factoryName'),'LS_Storage')]"
+      ],
+      "properties": {
+        "linkedServiceName": {
+          "referenceName": "LS_Storage",
+          "type": "LinkedServiceReference"
+        },
+        "type": "Parquet",
+        "typeProperties": {
+          "location": {
+            "type": "AzureBlobFSLocation",
+            "fileSystem": "[parameters('container')]",
+            "folderPath": {
+              "value": "@dataset().folder",
+              "type": "Expression"
+            }
+          },
+          "compressionCodec": "snappy"
+        },
+        "parameters": {
+          "folder": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/pipelines",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/PL_Main')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]",
+        "[resourceId('Microsoft.DataFactory/factories/linkedServices',parameters('factoryName'),'LS_Databricks')]",
+        "[resourceId('Microsoft.DataFactory/factories/datasets',parameters('factoryName'),'DS_Control')]",
+        "[resourceId('Microsoft.DataFactory/factories/datasets',parameters('factoryName'),'DS_Source')]",
+        "[resourceId('Microsoft.DataFactory/factories/datasets',parameters('factoryName'),'DS_Bronze')]"
+      ],
+      "properties": {
+        "parameters": {
+          "catalog": {
+            "type": "String",
+            "defaultValue": "[parameters('catalog')]"
+          },
+          "schema": {
+            "type": "String",
+            "defaultValue": "[parameters('schema')]"
+          },
+          "notebookPath": {
+            "type": "String",
+            "defaultValue": "[parameters('notebookPath')]"
+          },
+          "lake_root": {
+            "type": "String",
+            "defaultValue": "[concat('abfss://',parameters('container'),'@',parameters('storageAccount'),'.dfs.core.windows.net')]"
+          }
+        },
+        "activities": [
+          {
+            "name": "ReadCheckpoint",
+            "type": "Lookup",
+            "dependsOn": [],
+            "policy": {
+              "timeout": "0.02:00:00",
+              "retry": 1,
+              "retryIntervalInSeconds": 30,
+              "secureInput": false,
+              "secureOutput": false
+            },
+            "typeProperties": {
+              "source": {
+                "type": "AzureSqlSource",
+                "sqlReaderQuery": "SELECT CONVERT(varchar(27),last_success,126) AS watermark FROM dbo.watermark WHERE project_name='azure-retail-data-migration'"
+              },
+              "dataset": {
+                "referenceName": "DS_Control",
+                "type": "DatasetReference"
+              },
+              "firstRowOnly": true
+            }
+          },
+          {
+            "name": "ReadUpper",
+            "type": "Lookup",
+            "dependsOn": [
+              {
+                "activity": "ReadCheckpoint",
+                "dependencyConditions": [
+                  "Succeeded"
+                ]
+              }
+            ],
+            "policy": {
+              "timeout": "0.02:00:00",
+              "retry": 1,
+              "retryIntervalInSeconds": 30,
+              "secureInput": false,
+              "secureOutput": false
+            },
+            "typeProperties": {
+              "source": {
+                "type": "SqlServerSource",
+                "sqlReaderQuery": "SELECT COALESCE(CONVERT(varchar(27),MAX(last_modified),126),'1900-01-01T00:00:00') AS watermark FROM dbo.sales"
+              },
+              "dataset": {
+                "referenceName": "DS_Source",
+                "type": "DatasetReference"
+              },
+              "firstRowOnly": true
+            }
+          },
+          {
+            "name": "IfNewRows",
+            "type": "IfCondition",
+            "dependsOn": [
+              {
+                "activity": "ReadUpper",
+                "dependencyConditions": [
+                  "Succeeded"
+                ]
+              }
+            ],
+            "typeProperties": {
+              "expression": {
+                "value": "@greater(ticks(activity('ReadUpper').output.firstRow.watermark),ticks(activity('ReadCheckpoint').output.firstRow.watermark))",
+                "type": "Expression"
+              },
+              "ifTrueActivities": [
+                {
+                  "name": "CopyToBronze",
+                  "type": "Copy",
+                  "dependsOn": [],
+                  "policy": {
+                    "timeout": "0.02:00:00",
+                    "retry": 1,
+                    "retryIntervalInSeconds": 30,
+                    "secureInput": false,
+                    "secureOutput": false
+                  },
+                  "typeProperties": {
+                    "source": {
+                      "type": "SqlServerSource",
+                      "sqlReaderQuery": {
+                        "value": "@concat('SELECT sale_id,store_id,product_category,business_date,amount,last_modified FROM dbo.sales WHERE last_modified > CONVERT(datetime2(6),''',activity('ReadCheckpoint').output.firstRow.watermark,''') AND last_modified <= CONVERT(datetime2(6),''',activity('ReadUpper').output.firstRow.watermark,''')')",
+                        "type": "Expression"
+                      }
+                    },
+                    "sink": {
+                      "type": "ParquetSink",
+                      "storeSettings": {
+                        "type": "AzureBlobFSWriteSettings"
+                      },
+                      "formatSettings": {
+                        "type": "ParquetWriteSettings"
+                      }
+                    },
+                    "enableStaging": false
+                  },
+                  "inputs": [
+                    {
+                      "referenceName": "DS_Source",
+                      "type": "DatasetReference"
+                    }
+                  ],
+                  "outputs": [
+                    {
+                      "referenceName": "DS_Bronze",
+                      "type": "DatasetReference",
+                      "parameters": {
+                        "folder": {
+                          "value": "@concat('bronze/',pipeline().RunId)",
+                          "type": "Expression"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Transform",
+                  "type": "DatabricksNotebook",
+                  "dependsOn": [
+                    {
+                      "activity": "CopyToBronze",
+                      "dependencyConditions": [
+                        "Succeeded"
+                      ]
+                    }
+                  ],
+                  "policy": {
+                    "timeout": "0.02:00:00",
+                    "retry": 1,
+                    "retryIntervalInSeconds": 30,
+                    "secureInput": false,
+                    "secureOutput": false
+                  },
+                  "typeProperties": {
+                    "notebookPath": {
+                      "value": "@pipeline().parameters.notebookPath",
+                      "type": "Expression"
+                    },
+                    "baseParameters": {
+                      "catalog": {
+                        "value": "@pipeline().parameters.catalog",
+                        "type": "Expression"
+                      },
+                      "schema": {
+                        "value": "@pipeline().parameters.schema",
+                        "type": "Expression"
+                      },
+                      "lake_root": {
+                        "value": "@pipeline().parameters.lake_root",
+                        "type": "Expression"
+                      },
+                      "mode": "parquet",
+                      "run_id": {
+                        "value": "@pipeline().RunId",
+                        "type": "Expression"
+                      },
+                      "input_path": {
+                        "value": "@concat(pipeline().parameters.lake_root,'/bronze/',pipeline().RunId)",
+                        "type": "Expression"
+                      },
+                      "expected_rows": {
+                        "value": "@string(activity('CopyToBronze').output.rowsCopied)",
+                        "type": "Expression"
+                      }
+                    }
+                  },
+                  "linkedServiceName": {
+                    "referenceName": "LS_Databricks",
+                    "type": "LinkedServiceReference"
+                  }
+                },
+                {
+                  "name": "CommitWatermark",
+                  "type": "SqlServerStoredProcedure",
+                  "dependsOn": [
+                    {
+                      "activity": "Transform",
+                      "dependencyConditions": [
+                        "Succeeded"
+                      ]
+                    }
+                  ],
+                  "policy": {
+                    "timeout": "0.02:00:00",
+                    "retry": 1,
+                    "retryIntervalInSeconds": 30,
+                    "secureInput": false,
+                    "secureOutput": false
+                  },
+                  "typeProperties": {
+                    "storedProcedureName": "dbo.commit_watermark",
+                    "storedProcedureParameters": {
+                      "project_name": {
+                        "value": "azure-retail-data-migration",
+                        "type": "String"
+                      },
+                      "old_value": {
+                        "value": {
+                          "value": "@activity('ReadCheckpoint').output.firstRow.watermark",
+                          "type": "Expression"
+                        },
+                        "type": "String"
+                      },
+                      "new_value": {
+                        "value": {
+                          "value": "@activity('ReadUpper').output.firstRow.watermark",
+                          "type": "Expression"
+                        },
+                        "type": "String"
+                      }
+                    }
+                  },
+                  "linkedServiceName": {
+                    "referenceName": "LS_Control",
+                    "type": "LinkedServiceReference"
+                  }
+                }
+              ],
+              "ifFalseActivities": []
+            }
+          }
+        ],
+        "concurrency": 1,
+        "annotations": [
+          "Portfolio sample; run with environment-specific permissions"
+        ]
+      }
+    }
+  ]
+}

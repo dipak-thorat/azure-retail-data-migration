@@ -1,0 +1,254 @@
+{
+  "name": "PL_Main",
+  "properties": {
+    "parameters": {
+      "catalog": {
+        "type": "String",
+        "defaultValue": "[parameters('catalog')]"
+      },
+      "schema": {
+        "type": "String",
+        "defaultValue": "[parameters('schema')]"
+      },
+      "notebookPath": {
+        "type": "String",
+        "defaultValue": "[parameters('notebookPath')]"
+      },
+      "lake_root": {
+        "type": "String",
+        "defaultValue": "[concat('abfss://',parameters('container'),'@',parameters('storageAccount'),'.dfs.core.windows.net')]"
+      }
+    },
+    "activities": [
+      {
+        "name": "ReadCheckpoint",
+        "type": "Lookup",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.02:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "typeProperties": {
+          "source": {
+            "type": "AzureSqlSource",
+            "sqlReaderQuery": "SELECT CONVERT(varchar(27),last_success,126) AS watermark FROM dbo.watermark WHERE project_name='azure-retail-data-migration'"
+          },
+          "dataset": {
+            "referenceName": "DS_Control",
+            "type": "DatasetReference"
+          },
+          "firstRowOnly": true
+        }
+      },
+      {
+        "name": "ReadUpper",
+        "type": "Lookup",
+        "dependsOn": [
+          {
+            "activity": "ReadCheckpoint",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.02:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "typeProperties": {
+          "source": {
+            "type": "SqlServerSource",
+            "sqlReaderQuery": "SELECT COALESCE(CONVERT(varchar(27),MAX(last_modified),126),'1900-01-01T00:00:00') AS watermark FROM dbo.sales"
+          },
+          "dataset": {
+            "referenceName": "DS_Source",
+            "type": "DatasetReference"
+          },
+          "firstRowOnly": true
+        }
+      },
+      {
+        "name": "IfNewRows",
+        "type": "IfCondition",
+        "dependsOn": [
+          {
+            "activity": "ReadUpper",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "expression": {
+            "value": "@greater(ticks(activity('ReadUpper').output.firstRow.watermark),ticks(activity('ReadCheckpoint').output.firstRow.watermark))",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "name": "CopyToBronze",
+              "type": "Copy",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.02:00:00",
+                "retry": 1,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "typeProperties": {
+                "source": {
+                  "type": "SqlServerSource",
+                  "sqlReaderQuery": {
+                    "value": "@concat('SELECT sale_id,store_id,product_category,business_date,amount,last_modified FROM dbo.sales WHERE last_modified > CONVERT(datetime2(6),''',activity('ReadCheckpoint').output.firstRow.watermark,''') AND last_modified <= CONVERT(datetime2(6),''',activity('ReadUpper').output.firstRow.watermark,''')')",
+                    "type": "Expression"
+                  }
+                },
+                "sink": {
+                  "type": "ParquetSink",
+                  "storeSettings": {
+                    "type": "AzureBlobFSWriteSettings"
+                  },
+                  "formatSettings": {
+                    "type": "ParquetWriteSettings"
+                  }
+                },
+                "enableStaging": false
+              },
+              "inputs": [
+                {
+                  "referenceName": "DS_Source",
+                  "type": "DatasetReference"
+                }
+              ],
+              "outputs": [
+                {
+                  "referenceName": "DS_Bronze",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "folder": {
+                      "value": "@concat('bronze/',pipeline().RunId)",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Transform",
+              "type": "DatabricksNotebook",
+              "dependsOn": [
+                {
+                  "activity": "CopyToBronze",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "policy": {
+                "timeout": "0.02:00:00",
+                "retry": 1,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "typeProperties": {
+                "notebookPath": {
+                  "value": "@pipeline().parameters.notebookPath",
+                  "type": "Expression"
+                },
+                "baseParameters": {
+                  "catalog": {
+                    "value": "@pipeline().parameters.catalog",
+                    "type": "Expression"
+                  },
+                  "schema": {
+                    "value": "@pipeline().parameters.schema",
+                    "type": "Expression"
+                  },
+                  "lake_root": {
+                    "value": "@pipeline().parameters.lake_root",
+                    "type": "Expression"
+                  },
+                  "mode": "parquet",
+                  "run_id": {
+                    "value": "@pipeline().RunId",
+                    "type": "Expression"
+                  },
+                  "input_path": {
+                    "value": "@concat(pipeline().parameters.lake_root,'/bronze/',pipeline().RunId)",
+                    "type": "Expression"
+                  },
+                  "expected_rows": {
+                    "value": "@string(activity('CopyToBronze').output.rowsCopied)",
+                    "type": "Expression"
+                  }
+                }
+              },
+              "linkedServiceName": {
+                "referenceName": "LS_Databricks",
+                "type": "LinkedServiceReference"
+              }
+            },
+            {
+              "name": "CommitWatermark",
+              "type": "SqlServerStoredProcedure",
+              "dependsOn": [
+                {
+                  "activity": "Transform",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "policy": {
+                "timeout": "0.02:00:00",
+                "retry": 1,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "typeProperties": {
+                "storedProcedureName": "dbo.commit_watermark",
+                "storedProcedureParameters": {
+                  "project_name": {
+                    "value": "azure-retail-data-migration",
+                    "type": "String"
+                  },
+                  "old_value": {
+                    "value": {
+                      "value": "@activity('ReadCheckpoint').output.firstRow.watermark",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  },
+                  "new_value": {
+                    "value": {
+                      "value": "@activity('ReadUpper').output.firstRow.watermark",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  }
+                }
+              },
+              "linkedServiceName": {
+                "referenceName": "LS_Control",
+                "type": "LinkedServiceReference"
+              }
+            }
+          ],
+          "ifFalseActivities": []
+        }
+      }
+    ],
+    "concurrency": 1,
+    "annotations": [
+      "Portfolio sample; run with environment-specific permissions"
+    ]
+  }
+}
