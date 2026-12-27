@@ -338,7 +338,7 @@
             ],
             "typeProperties": {
               "expression": {
-                "value": "@greater(ticks(activity('ReadUpper').output.firstRow.watermark),ticks(activity('ReadCheckpoint').output.firstRow.watermark))",
+                "value": "@and(greater(ticks(activity('ReadUpper').output.firstRow.watermark),ticks('1900-01-01T00:00:00')),greaterOrEquals(ticks(activity('ReadUpper').output.firstRow.watermark),ticks(activity('ReadCheckpoint').output.firstRow.watermark)))",
                 "type": "Expression"
               },
               "ifTrueActivities": [
@@ -357,7 +357,7 @@
                     "source": {
                       "type": "SqlServerSource",
                       "sqlReaderQuery": {
-                        "value": "@concat('SELECT sale_id,store_id,product_category,business_date,amount,last_modified FROM dbo.sales WHERE last_modified > CONVERT(datetime2(6),''',activity('ReadCheckpoint').output.firstRow.watermark,''') AND last_modified <= CONVERT(datetime2(6),''',activity('ReadUpper').output.firstRow.watermark,''')')",
+                        "value": "@concat('SELECT sale_id,store_id,product_category,business_date,amount,last_modified FROM dbo.sales WHERE last_modified >= DATEADD(hour,-48,CONVERT(datetime2(6),''',activity('ReadCheckpoint').output.firstRow.watermark,''')) AND last_modified <= CONVERT(datetime2(6),''',activity('ReadUpper').output.firstRow.watermark,''')')",
                         "type": "Expression"
                       }
                     },

@@ -8,8 +8,8 @@ These instructions describe a sandbox deployment. Cloud services may incur charg
 
 1. Source owner creates a SQL Server sandbox table using sql/source_full.sql. Grant ingestion user SELECT only on dbo.sales. Run source_incremental.sql separately after the first run. Never run source scripts on the actual read-only client source.
 2. ADF Studio > Manage > Integration runtimes: register SHIR on a Windows host with approved connectivity to SQL Server, valid TLS trust and outbound Azure access. Do not publicly expose the source. Keep the SQL reader password in Key Vault; grant ADF secret GET.
-3. Initialize the Azure SQL control database with sql/control.sql. ADF reads the last watermark, reads source MAX(last_modified), then copies **old < last_modified <= new**. The initial value 1900 gives a full load for the sample data.
-4. ADF Copy writes Parquet to bronze/<pipeline-run-id>. If no newer timestamp exists, skip the copy. Databricks receives the path and expected copied row count, updates Silver, rebuilds Gold and checks row counts and amounts.
+3. Initialize the Azure SQL control database with sql/control.sql. ADF reads the last watermark, reads source MAX(last_modified), then copies **old − 48 hours ≤ last_modified ≤ new**. The initial value 1900 gives a full load for the sample data.
+4. ADF Copy writes Parquet to bronze/<pipeline-run-id>. Repeat the overlap even if the upper timestamp is unchanged. Skip an empty source or a regressed maximum and investigate regressions. Databricks receives the path and expected copied row count, updates Silver, rebuilds Gold and checks row counts and amounts.
 5. ADF commits dbo.commit_watermark only after successful notebook exit. Failure leaves the old checkpoint; retry the pipeline. A new run path preserves previous raw data.
 6. Run sql/quality_checks.sql and sql/analytics.sql in Databricks SQL after selecting the catalog/schema. Share Gold with the reporting group.
 
@@ -56,8 +56,7 @@ ADF Studio > Author > PL_Main > Debug or Add trigger > Trigger now. For schedule
 
 Gold rebuild and full snapshot publication suit the tiny demo. At scale rebuild only affected partitions;
 evaluate Delta OPTIMIZE/clustering and JDBC partitioning based on Spark UI and source load.
-Timestamp windows assume complete source batches with increasing UTC timestamps. For late/same-timestamp
-changes use an agreed overlap + MERGE, composite cursor or CDC/change tracking. Deletes need explicit
+The 48-hour overlap assumes UTC timestamps. Backfill changes older than this window or use CDC. Deletes need explicit
 tombstones or reconciliation. Agree quarantine thresholds with the business.
 Delta and Azure SQL writes are not a distributed transaction; replay with the same immutable input is
 idempotent for MERGE and Gold rebuild. Avoid concurrent writers.

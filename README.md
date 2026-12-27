@@ -12,7 +12,15 @@ The SQL Server design uses Azure Data Factory and a self-hosted integration runt
 
 [Run the recovery drill](src/recovery.py) to inject a failure after the merge. SQLite rolls back to 5 sales worth 432.24. Retrying leaves 8 sales worth 597.23 and replaying the file returns `SKIPPED`.
 
-**Design trade-off.** The source filter uses `old < last_modified <= new`. A change recorded later with an older timestamp can escape that window. For such sources, use CDC or a lookback window with a key-based merge. Azure SQL and Delta commit separately, so the cloud design relies on safe replay.
+## Checkpoint and late data policy
+
+Start a new local warehouse with `--batch full` or the default two-batch run. A successful full-load audit entry unlocks incremental files. Each new file is scanned in full, including records older than the checkpoint. The newest version per key wins and the watermark never moves backward. If you previously loaded the files out of order, use a fresh output directory to rebuild from both inputs.
+
+The Azure source query rereads the previous 48 hours, including the lower boundary, even if the maximum timestamp stays unchanged. The merge absorbs repeated rows. The cloud audit can count a previously seen input again. Backfill older arrivals or use change data capture for unbounded delays.
+
+## Amount validation
+
+Both implementations accept nonnegative decimal amounts with an optional leading plus sign, up to 16 integer digits excluding leading zeros and at most two fractional digits. Values such as `1e3`, `-0` and `1.000` go to quarantine.
 
 ## Run locally
 

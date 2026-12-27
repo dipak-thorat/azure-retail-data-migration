@@ -82,7 +82,7 @@ clean=(raw.select(*[F.trim(F.col(k)).alias(k) for k in FIELDS])
 good=(F.col(ID).isNotNull() & (F.length(ID)>0) & F.col(ENTITY).isNotNull() &
       (F.length(ENTITY)>0) & F.col(CAT).isin(GROUPS) &
       F.col("parsed_day").isNotNull() & F.col("parsed_ts").isNotNull() &
-      F.col("amount").rlike(r"^[+]?[0-9]+(\.[0-9]{1,2})?$") &
+      F.col("amount").rlike(r"^[+]?[0-9]+(\.[0-9]{1,2})?\z") &
       F.col("parsed_amount").isNotNull() & (F.col("parsed_amount")>=0))
 good=F.coalesce(good,F.lit(False))
 rejects=clean.filter(~good).select(*FIELDS).withColumn("reason",F.lit("invalid key/category/date/timestamp/amount"))

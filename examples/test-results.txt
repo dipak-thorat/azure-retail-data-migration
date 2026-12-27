@@ -1,13 +1,17 @@
+test_amount_contract (test_etl.PipelineTests.test_amount_contract) ... ok
 test_changed_file (test_etl.PipelineTests.test_changed_file) ... ok
+test_deployed_and_documented_overlap_match (test_etl.PipelineTests.test_deployed_and_documented_overlap_match) ... ok
 test_drift_does_not_advance_checkpoint (test_etl.PipelineTests.test_drift_does_not_advance_checkpoint) ... ok
-test_exact_lower_boundary_excluded (test_etl.PipelineTests.test_exact_lower_boundary_excluded) ... ok
 test_failure_rollback_and_retry (test_etl.PipelineTests.test_failure_rollback_and_retry) ... ok
 test_full_and_incremental (test_etl.PipelineTests.test_full_and_incremental) ... ok
+test_incremental_requires_committed_full (test_etl.PipelineTests.test_incremental_requires_committed_full) ... ok
+test_late_and_boundary_keys_preserve_checkpoint (test_etl.PipelineTests.test_late_and_boundary_keys_preserve_checkpoint) ... ok
 test_repaired_sale (test_etl.PipelineTests.test_repaired_sale) ... ok
 test_replay (test_etl.PipelineTests.test_replay) ... ok
 test_schema_mismatch (test_etl.PipelineTests.test_schema_mismatch) ... ok
+test_scientific_notation_quarantined (test_etl.PipelineTests.test_scientific_notation_quarantined) ... ok
 
 ----------------------------------------------------------------------
-Ran 8 tests in 0.400s
+Ran 12 tests in 0.345s
 
 OK
