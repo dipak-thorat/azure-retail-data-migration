@@ -6,6 +6,12 @@
 
 The SQL Server design uses Azure Data Factory and a self-hosted integration runtime to copy a bounded window into ADLS Gen2. Databricks validates the rows and merges sales into Delta Lake before the pipeline advances its Azure SQL watermark.
 
+## Performance and operations
+
+[100,000-row SQL comparison](evidence/README.md) · [Query plans and raw trials](evidence/benchmark.json) · [Terraform monitoring](infra/README.md)
+
+The CI benchmark compares the results of both query plans on each trial. Open the Spark job summary for task counts and shuffle metrics. The monitoring configuration is validated separately from a live deployment.
+
 ## What the demo shows
 
 **Follow sale `S005`.** Its first amount is invalid. The pipeline quarantines it and accepts a corrected 49.99 in the next window. An extra field stops ingestion before the checkpoint changes.
