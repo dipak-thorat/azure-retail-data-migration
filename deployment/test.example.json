@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "factoryName": {
+      "value": "REPLACE-test-adf"
+    },
+    "workspaceUrl": {
+      "value": "https://adb-REPLACE.azuredatabricks.net"
+    },
+    "workspaceResourceId": {
+      "value": "/subscriptions/REPLACE/resourceGroups/REPLACE/providers/Microsoft.Databricks/workspaces/REPLACE"
+    },
+    "clusterId": {
+      "value": "REPLACE"
+    },
+    "storageAccount": {
+      "value": "REPLACE"
+    },
+    "container": {
+      "value": "portfolio"
+    },
+    "controlServer": {
+      "value": "REPLACE.database.windows.net"
+    },
+    "controlDatabase": {
+      "value": "etl_control_test"
+    },
+    "catalog": {
+      "value": "portfolio_test"
+    },
+    "schema": {
+      "value": "azure_retail_data_migration"
+    },
+    "notebookPath": {
+      "value": "/Shared/azure-retail-data-migration/etl"
+    },
+    "keyVaultUrl": {
+      "value": "https://REPLACE.vault.azure.net/"
+    },
+    "sqlServer": {
+      "value": "REPLACE.example.internal"
+    },
+    "sqlDatabase": {
+      "value": "retail_demo"
+    },
+    "sqlUser": {
+      "value": "portfolio_reader"
+    },
+    "sqlPasswordSecret": {
+      "value": "sql-reader-password"
+    }
+  }
+}

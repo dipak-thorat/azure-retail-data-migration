@@ -269,6 +269,14 @@
           "lake_root": {
             "type": "String",
             "defaultValue": "[concat('abfss://',parameters('container'),'@',parameters('storageAccount'),'.dfs.core.windows.net')]"
+          },
+          "max_reject_rate": {
+            "type": "String",
+            "defaultValue": "0.25"
+          },
+          "sla_seconds": {
+            "type": "String",
+            "defaultValue": "3600"
           }
         },
         "activities": [
@@ -439,6 +447,14 @@
                       "expected_rows": {
                         "value": "@string(activity('CopyToBronze').output.rowsCopied)",
                         "type": "Expression"
+                      },
+                      "max_reject_rate": {
+                        "value": "@pipeline().parameters.max_reject_rate",
+                        "type": "Expression"
+                      },
+                      "sla_seconds": {
+                        "value": "@pipeline().parameters.sla_seconds",
+                        "type": "Expression"
                       }
                     }
                   },
@@ -501,6 +517,94 @@
         "concurrency": 1,
         "annotations": [
           "Portfolio sample; run with environment-specific permissions"
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/pipelines",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/PL_ReferenceData')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]",
+        "[resourceId('Microsoft.DataFactory/factories/linkedServices',parameters('factoryName'),'LS_Databricks')]",
+        "[resourceId('Microsoft.DataFactory/factories/datasets',parameters('factoryName'),'DS_Control')]",
+        "[resourceId('Microsoft.DataFactory/factories/datasets',parameters('factoryName'),'DS_Source')]",
+        "[resourceId('Microsoft.DataFactory/factories/datasets',parameters('factoryName'),'DS_Bronze')]"
+      ],
+      "properties": {
+        "parameters": {
+          "entities": {
+            "type": "Array",
+            "defaultValue": [
+              "stores",
+              "products",
+              "sales"
+            ]
+          }
+        },
+        "activities": [
+          {
+            "name": "ForEachEntity",
+            "type": "ForEach",
+            "typeProperties": {
+              "isSequential": true,
+              "items": {
+                "type": "Expression",
+                "value": "@pipeline().parameters.entities"
+              },
+              "activities": [
+                {
+                  "name": "CopyReference",
+                  "type": "Copy",
+                  "dependsOn": [],
+                  "policy": {
+                    "timeout": "0.02:00:00",
+                    "retry": 1,
+                    "retryIntervalInSeconds": 30,
+                    "secureInput": false,
+                    "secureOutput": false
+                  },
+                  "typeProperties": {
+                    "source": {
+                      "type": "SqlServerSource",
+                      "sqlReaderQuery": {
+                        "value": "@if(equals(item(),'stores'),'SELECT store_id FROM dbo.stores',if(equals(item(),'products'),'SELECT product_category FROM dbo.products',if(equals(item(),'sales'),'SELECT sale_id,store_id,product_category,business_date,amount,last_modified FROM dbo.sales','SELECT 1 FROM dbo.invalid_entity_configuration')))",
+                        "type": "Expression"
+                      }
+                    },
+                    "sink": {
+                      "type": "ParquetSink",
+                      "storeSettings": {
+                        "type": "AzureBlobFSWriteSettings"
+                      },
+                      "formatSettings": {
+                        "type": "ParquetWriteSettings"
+                      }
+                    },
+                    "enableStaging": false
+                  },
+                  "inputs": [
+                    {
+                      "referenceName": "DS_Source",
+                      "type": "DatasetReference"
+                    }
+                  ],
+                  "outputs": [
+                    {
+                      "referenceName": "DS_Bronze",
+                      "type": "DatasetReference",
+                      "parameters": {
+                        "folder": {
+                          "value": "@concat('snapshots/',pipeline().RunId,'/',if(equals(item(),'stores'),'stores',if(equals(item(),'products'),'products','sales')))",
+                          "type": "Expression"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
         ]
       }
     }
