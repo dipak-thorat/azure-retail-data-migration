@@ -2,6 +2,8 @@
 
 [![Pipeline checks](https://github.com/thoratdataengineer-gif/azure-retail-data-migration/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/thoratdataengineer-gif/azure-retail-data-migration/actions/workflows/ci.yml) · [Dipak Thorat](https://www.linkedin.com/in/dipak-thorat-12aug91/)
 
+**[Project flow and worked example](PROJECT_FLOW.md)** · Follow S001 from a corrected sale to a safe retry.
+
 **How do you retry a failed sales load without counting a sale twice?**
 
 The SQL Server design uses Azure Data Factory and a self-hosted integration runtime to copy a bounded window into ADLS Gen2. Databricks validates the rows and merges sales into Delta Lake before the pipeline advances its Azure SQL watermark.
