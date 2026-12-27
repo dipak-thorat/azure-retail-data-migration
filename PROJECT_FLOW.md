@@ -130,3 +130,47 @@ SQLite rolls back a single transaction. Azure commits to different services sepa
 - **Deletes.** The separate [CDC example](src/cdc.py) uses sequence numbers and a soft-delete flag. The timestamp query alone cannot discover a deleted source row. See [change events](data/changes.csv) and [reporting mart](sql/star.sql).
 
 **Interview takeaway.** Re-reading a bounded interval is safe because the merge chooses the newest valid version and the report is rebuilt from current state.
+
+<!-- controls -->
+## Release controls
+
+### What if a sale arrives weeks after the watermark?
+
+The normal path overlaps 48 hours. The local repair accepts a business-date range, a file and an expected checkpoint. It permits one optional trailing channel column and projects it away. Unknown fields or incomplete rows stop the load. An immediate SQLite transaction checks the checkpoint before applying the latest versions. A competing writer or a stale checkpoint prevents publication.
+
+[Bounded backfill](src/backfill.py) · [Pruning benchmark](integration/benchmark.py)
+
+```bash
+python tests/test_controls.py
+```
+
+**Observed local output** · Python 3.12, synthetic data. Timing varies.
+
+```text
+test_concurrent_writer (__main__.Controls.test_concurrent_writer) ... ok
+test_drift (__main__.Controls.test_drift) ... ok
+test_old_window_and_additive_field (__main__.Controls.test_old_window_and_additive_field) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.169s
+
+OK
+```
+
+The repair uses a separate demo database. December sale S010 adds 100 cents, taking the sample from 59,723 to 59,823 cents. The forward checkpoint remains January 3. Replaying the same repair skips it. The Azure notebook retains the strict six-column contract.
+
+The Spark benchmark writes identical data to plain and month-partitioned Parquet, filters month 4 and compares both directions with EXCEPT ALL. Inspect PartitionFilters in the formatted plan artifact. Compare elapsed times only on equivalent hardware and layouts.
+
+
+Create a separate sample database with `python src/local_etl.py --output late`. Run the following command twice.
+
+```bash
+python src/backfill.py late/warehouse.sqlite data/late_demo.csv 2024-12-01 2024-12-31 2025-01-03T12:00:00
+```
+
+**First run and replay**
+
+```text
+('SUCCESS', 1, '2025-01-03T12:00:00')
+('SKIPPED', 1, '2025-01-03T12:00:00')
+```

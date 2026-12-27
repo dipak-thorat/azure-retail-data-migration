@@ -8,6 +8,13 @@
 
 The SQL Server design uses Azure Data Factory and a self-hosted integration runtime to copy a bounded window into ADLS Gen2. Databricks validates the rows and merges sales into Delta Lake before the pipeline advances its Azure SQL watermark.
 
+<!-- controls -->
+**29 local tests passed** · [Failure and recovery example](PROJECT_FLOW.md#release-controls) · [Test code](tests/test_controls.py)
+
+What if a sale arrives weeks after the watermark? The normal path overlaps 48 hours. The local repair accepts a business-date range, a file and an expected checkpoint. It permits one optional trailing channel column and projects it away. Unknown fields or incomplete rows stop the load. An immediate SQLite transaction checks the checkpoint before applying the latest versions. A competing writer or a stale checkpoint prevents publication.
+
+<!-- end controls -->
+
 ## Detailed workflow
 
 [![Azure Retail Data Migration flowchart with decisions and recovery paths](workflow.svg)](workflow.svg)
@@ -178,7 +185,7 @@ python -m unittest discover -s tests -v
 **Observed output summary**
 
 ```text
-Ran 26 tests in 0.793s
+Ran 29 tests in 0.759s
 
 OK
 ```

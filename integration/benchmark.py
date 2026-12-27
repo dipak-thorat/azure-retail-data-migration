@@ -29,6 +29,22 @@ with tempfile.TemporaryDirectory() as folder:
                     raise RuntimeError("Aggregation drift")
                 print("AQE", adaptive, "trial", trial, "seconds", round(perf_counter()-start, 4))
             grouped.explain("formatted")
+        # Use the same predicate and verify both directions before comparing plans.
+        for partitioned in (False, True):
+            path = folder + "/sales-" + str(partitioned)
+            frame = source.withColumn("month", F.pmod("account", F.lit(12)))
+            writer = frame.write
+            if partitioned:
+                writer = writer.partitionBy("month")
+            writer.parquet(path)
+            filtered = spark.read.parquet(path).filter("month = 4").select("account", "cents")
+            if not partitioned:
+                baseline = filtered
+            else:
+                if filtered.exceptAll(baseline).take(1) or baseline.exceptAll(filtered).take(1):
+                    raise RuntimeError("partition drift")
+            print("Partitioned", partitioned, "selected", filtered.count())
+            filtered.explain("formatted")
         from spark_capture import capture
         capture(spark, grouped)
     finally:

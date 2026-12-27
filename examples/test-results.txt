@@ -7,6 +7,9 @@ test_persisted_version_conflict_and_recovery (test_batch_safety.BatchSafety.test
 test_rejected_future_row_cannot_advance_watermark (test_batch_safety.BatchSafety.test_rejected_future_row_cannot_advance_watermark) ... ok
 test_same_batch_even_when_superseded (test_batch_safety.BatchSafety.test_same_batch_even_when_superseded) ... ok
 test_threshold_is_transactional (test_batch_safety.BatchSafety.test_threshold_is_transactional) ... ok
+test_concurrent_writer (test_controls.Controls.test_concurrent_writer) ... ok
+test_drift (test_controls.Controls.test_drift) ... ok
+test_old_window_and_additive_field (test_controls.Controls.test_old_window_and_additive_field) ... ok
 test_amount_contract (test_etl.PipelineTests.test_amount_contract) ... ok
 test_changed_file (test_etl.PipelineTests.test_changed_file) ... ok
 test_deployed_and_documented_overlap_match (test_etl.PipelineTests.test_deployed_and_documented_overlap_match) ... ok
@@ -26,6 +29,6 @@ test_recorded_experiment (test_operations.OperationalChecks.test_recorded_experi
 test_project_flow (test_workflow_output.WorkflowOutput.test_project_flow) ... ok
 
 ----------------------------------------------------------------------
-Ran 26 tests in 0.793s
+Ran 29 tests in 0.759s
 
 OK

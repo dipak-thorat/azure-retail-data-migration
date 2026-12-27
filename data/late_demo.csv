@@ -1,0 +1,2 @@
+sale_id,store_id,product_category,business_date,amount,last_modified,channel
+S010,STORE02,Grocery,2024-12-01,1.00,2024-12-01T01:00:00,web
