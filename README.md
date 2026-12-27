@@ -31,6 +31,7 @@ python src/local_etl.py --batch full
 python src/local_etl.py --batch incremental
 python src/recovery.py
 python -m unittest discover -s tests -v
+python src/check_sql.py
 ~~~
 
 The main script writes to `output/`. Use a fresh directory with `--output` for a clean run. Both batches must use the same directory. The scenario script runs in memory.
@@ -47,6 +48,10 @@ The main script writes to `output/`. Use a fresh directory with `--output` for a
 [Audit log](examples/audit.csv) · [Rejected rows](examples/rejects.csv) · [Silver records](examples/silver.csv) · [Gold totals](examples/gold.csv) · [Test results](examples/test-results.txt)
 
 Amounts in the exported CSV files use integer cents. The table above shows decimal units.
+
+## SQL validation
+
+Run `python src/check_sql.py` to execute the [reports](sql/analytics.sql) and [quality checks](sql/quality_checks.sql) in SQLite. The check uses temporary tables and integer cents to compare daily totals and category breakdowns with the local warehouse. It needs no cloud account.
 
 ## Local performance
 
