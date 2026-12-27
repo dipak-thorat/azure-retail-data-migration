@@ -1,0 +1,11 @@
+{
+  "id": "sale_id",
+  "entity": "store_id",
+  "category": "product_category",
+  "groups": [
+    "Electronics",
+    "Grocery",
+    "Clothing"
+  ],
+  "mode": "watermark"
+}
