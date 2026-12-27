@@ -10,25 +10,13 @@ The SQL Server design uses Azure Data Factory and a self-hosted integration runt
 
 ## Detailed workflow
 
-Follow the numbered steps down each panel. Side branches show controls, exceptions and recovery. The architecture describes the intended deployment. Sample results use synthetic records.
+[![Azure Retail Data Migration flowchart with decisions and recovery paths](workflow.svg)](workflow.svg)
 
-### 1. Extract a bounded sales window
+[Open the full-size flowchart](workflow.svg) · [adf/PL_Main.json](adf/PL_Main.json) · [notebooks/lake.py](notebooks/lake.py) · [src/recovery.py](src/recovery.py)
 
-[![Extract a bounded sales window, steps 1 to 5](workflow-1.svg)](workflow-1.svg)
+Diamonds show decisions, cylinders show storage and dashed arrows show retry paths. This design uses synthetic examples. Managed cloud services require separate validation.
 
-[Open full size](workflow-1.svg) · [Read the code](adf/PL_Main.json)
-
-### 2. Validate and merge sales
-
-[![Validate and merge sales, steps 6 to 10](workflow-2.svg)](workflow-2.svg)
-
-[Open full size](workflow-2.svg) · [Read the code](notebooks/lake.py)
-
-### 3. Reconcile revenue and recover
-
-[![Reconcile revenue and recover, steps 11 to 15](workflow-3.svg)](workflow-3.svg)
-
-[Open full size](workflow-3.svg) · [Read the code](src/recovery.py)
+[Storage and consumers](PROJECT_FLOW.md#storage-and-consumers)
 
 ## Performance and operations
 

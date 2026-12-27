@@ -8,25 +8,26 @@
 
 ## 1. Follow the data
 
-Follow the numbered steps down each panel. Side branches show controls, exceptions and recovery. The architecture describes the intended deployment. Sample results use synthetic records.
+[![Azure Retail Data Migration flowchart with decisions and recovery paths](workflow.svg)](workflow.svg)
 
-### 1. Extract a bounded sales window
+[Open the full-size flowchart](workflow.svg) · [adf/PL_Main.json](adf/PL_Main.json) · [notebooks/lake.py](notebooks/lake.py) · [src/recovery.py](src/recovery.py)
 
-[![Extract a bounded sales window, steps 1 to 5](workflow-1.svg)](workflow-1.svg)
+Diamonds show decisions, cylinders show storage and dashed arrows show retry paths. This design uses synthetic examples. Managed cloud services require separate validation.
 
-[Open full size](workflow-1.svg) · [Read the code](adf/PL_Main.json)
+### Storage and consumers
 
-### 2. Validate and merge sales
+ADF uses a self-hosted integration runtime to reach SQL Server. A 48-hour overlap brings late corrections back into the next extract. UC means Unity Catalog. T stands for {catalog}.{schema}. The configured ADLS Gen2 root {lake_root} can be an address such as abfss://data@demo.dfs.core.windows.net/retail. Delta tables store Parquet data with a transaction log. Their physical paths depend on the catalog configuration.
 
-[![Validate and merge sales, steps 6 to 10](workflow-2.svg)](workflow-2.svg)
-
-[Open full size](workflow-2.svg) · [Read the code](notebooks/lake.py)
-
-### 3. Reconcile revenue and recover
-
-[![Reconcile revenue and recover, steps 11 to 15](workflow-3.svg)](workflow-3.svg)
-
-[Open full size](workflow-3.svg) · [Read the code](src/recovery.py)
+| Handoff | Writer | Location and format | Reader and purpose |
+|---|---|---|---|
+| Source | Sales application | SQL Server dbo.sales · relational rows | ADF reads MAX(last_modified) and the previous successful upper bound to select the window. |
+| Bronze | ADF Copy via SHIR | {lake_root}/bronze/{run_id}/ · ADLS Parquet | Databricks compares the file row count to rowsCopied, then parses dates and decimal amounts. |
+| Rejects | Databricks validation | {lake_root}/quarantine/{run_id} · Delta | Reviewers can inspect original fields and rejection reasons. Quality gates can block publication. |
+| Versions | Databricks insert-only merge | T.event_versions · Delta with key, timestamp and row hash | The next run compares hashes before merging. Conflicting values at the same version stop the load. |
+| Silver | PySpark ranking and Delta MERGE | T.silver · Delta by sale_id | Databricks rereads the entire current table. A newer S001 replaces 100.00 with 125.00. Equal or older versions leave the row unchanged. |
+| Gold | Databricks aggregation | T.gold_daily · Delta overwrite by business_date and product_category | A proposed BI report reads record_count and total_amount. The retry yields eight sales worth 597.23. Replay leaves those totals unchanged. |
+| Audit | Databricks notebook | {lake_root}/audit/{run_id} · JSON | Operations can inspect the run metrics. ADF receives a separate notebook result. |
+| Checkpoint | ADF CommitWatermark | Azure SQL dbo.watermark · last successful upper bound | ADF uses this value on the next run. A failure before commit leaves the previous bound in place. |
 
 <details>
 <summary>Read all 15 steps as text</summary>
