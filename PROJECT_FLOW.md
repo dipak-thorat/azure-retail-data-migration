@@ -14,7 +14,11 @@
 
 Diamonds show decisions, cylinders show storage and dashed arrows show retry paths. This design uses synthetic examples. Managed cloud services require separate validation.
 
+Run `python tests/test_workflow_output.py` from the repository root to check the SQL results below against fresh synthetic data.
+
 ### Storage and consumers
+
+The source maximum may equal the previous checkpoint. A 48-hour overlap can still capture a correction. The local recovery example uses two files and SQLite. The separate CDC example applies an additional change set to a fresh in-memory snapshot.
 
 ADF uses a self-hosted integration runtime to reach SQL Server. A 48-hour overlap brings late corrections back into the next extract. UC means Unity Catalog. T stands for {catalog}.{schema}. The configured ADLS Gen2 root {lake_root} can be an address such as abfss://data@demo.dfs.core.windows.net/retail. Delta tables store Parquet data with a transaction log. Their physical paths depend on the catalog configuration.
 
@@ -83,14 +87,29 @@ The following extract from [merge_events](notebooks/lake.py) assumes the conflic
  .execute())
 ```
 
-A repeated S001 at the same timestamp cannot add another 125.00. A January 3 correction to a January 1 sale changes the January 1 total. The following Spark SQL checks the aggregate after selecting the project schema.
+**Expected Delta effect** · Sale S001 becomes 125.00. Replaying it leaves one sale. This excerpt requires a configured Spark session and was not run in the local SQLite check.
+
+A repeated S001 at the same timestamp cannot add another 125.00. A January 3 correction to a January 1 sale changes the January 1 total. The following SQLite query uses the local column names. In Spark, use product_category in place of category and sum the decimal amount column directly.
 
 ```sql
-SELECT business_date, product_category,
-       COUNT(*) AS sales, SUM(amount) AS revenue
+SELECT business_date, category AS product_category,
+       COUNT(*) AS sales, SUM(amount_cents) AS revenue_cents
 FROM silver
 GROUP BY business_date, product_category
-ORDER BY business_date, product_category;
+ORDER BY business_date, category;
+```
+
+**Observed SQLite output**
+
+```text
+business_date | product_category | sales | revenue_cents
+2025-01-01 | Electronics | 1 | 12500
+2025-01-01 | Grocery | 1 | 4050
+2025-01-02 | Clothing | 2 | 12524
+2025-01-02 | Electronics | 1 | 20000
+2025-01-02 | Grocery | 1 | 1649
+2025-01-03 | Clothing | 1 | 6000
+2025-01-03 | Grocery | 1 | 3000
 ```
 
 ## 4. Failure and recovery

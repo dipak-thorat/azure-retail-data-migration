@@ -56,14 +56,195 @@ In the local runner, a malformed timestamp counts toward the rejection limit. On
 
 Use Python 3.10+ from the repository root. The scripts use the standard library and synthetic data.
 
-~~~bash
+### Check the Gold report
+
+Run this command from the repository root. It loads the synthetic files into a fresh SQLite database, prints Gold and tests the [walkthrough queries](PROJECT_FLOW.md). It does not change saved data.
+
+```bash
+python -u tests/test_workflow_output.py
+```
+
+**Observed output**
+
+```text
+business_date | category | record_count | total_cents
+2025-01-01 | Electronics | 1 | 12500
+2025-01-01 | Grocery | 1 | 4050
+2025-01-02 | Clothing | 2 | 12524
+2025-01-02 | Electronics | 1 | 20000
+2025-01-02 | Grocery | 1 | 1649
+2025-01-03 | Clothing | 1 | 6000
+2025-01-03 | Grocery | 1 | 3000
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.002s
+
+OK
+```
+
+<details>
+<summary>Read the SQL and its result</summary>
+
+```sql
+SELECT * FROM gold ORDER BY business_date, category;
+```
+
+```text
+business_date | category | record_count | total_cents
+2025-01-01 | Electronics | 1 | 12500
+2025-01-01 | Grocery | 1 | 4050
+2025-01-02 | Clothing | 2 | 12524
+2025-01-02 | Electronics | 1 | 20000
+2025-01-02 | Grocery | 1 | 1649
+2025-01-03 | Clothing | 1 | 6000
+2025-01-03 | Grocery | 1 | 3000
+```
+
+</details>
+
+### Reproduce the local run
+
+These results use a clean checkout and Python 3.12. Amounts in cents use two decimal places. Runtime varies. The JSON excerpts omit duration and timestamp. The cloud workflow above describes the deployment design.
+
+Local command
+
+```bash
 python src/local_etl.py --batch full
+```
+
+**Observed output**
+
+```text
+{
+  "batch": "full.csv",
+  "status": "SUCCESS",
+  "reject_rate": 0.14285714285714285,
+  "raw": 7,
+  "valid": 6,
+  "rejected": 1,
+  "duplicates": 1,
+  "silver_count": 5,
+  "silver_total_cents": 43224,
+  "watermark": "2025-01-02T12:00:00",
+  "sla_breached": false
+}
+```
+
+Local command
+
+```bash
 python src/local_etl.py --batch incremental
+```
+
+**Observed output**
+
+```text
+{
+  "batch": "incremental.csv",
+  "status": "SUCCESS",
+  "reject_rate": 0.16666666666666666,
+  "raw": 6,
+  "valid": 5,
+  "rejected": 1,
+  "duplicates": 1,
+  "silver_count": 8,
+  "silver_total_cents": 59723,
+  "watermark": "2025-01-03T12:00:00",
+  "sla_breached": false
+}
+```
+
+Simulate a failure and retry
+
+```bash
 python src/recovery.py
+```
+
+**Observed output**
+
+```text
+Before failure ('2025-01-02T12:00:00', 5, 43224)
+After rollback ('2025-01-02T12:00:00', 5, 43224)
+After retry ('2025-01-03T12:00:00', 8, 59723)
+Replay SKIPPED
+```
+
+Run the local suite, including the workflow output check
+
+```bash
 python -m unittest discover -s tests -v
+```
+
+**Observed output summary**
+
+```text
+Ran 26 tests in 0.793s
+
+OK
+```
+
+Local command
+
+```bash
 python src/pipeline.py --environment test
+```
+
+**Observed output**
+
+```text
+{
+  "batch": "full.csv",
+  "status": "SUCCESS",
+  "reject_rate": 0.14285714285714285,
+  "raw": 7,
+  "valid": 6,
+  "rejected": 1,
+  "duplicates": 1,
+  "silver_count": 5,
+  "silver_total_cents": 43224,
+  "watermark": "2025-01-02T12:00:00",
+  "sla_breached": false,
+  "attempt": 1
+}
+{
+  "batch": "incremental.csv",
+  "status": "SUCCESS",
+  "reject_rate": 0.16666666666666666,
+  "raw": 6,
+  "valid": 5,
+  "rejected": 1,
+  "duplicates": 1,
+  "silver_count": 8,
+  "silver_total_cents": 59723,
+  "watermark": "2025-01-03T12:00:00",
+  "sla_breached": false,
+  "attempt": 1
+}
+```
+
+Local command
+
+```bash
 python src/check_sql.py
-~~~
+```
+
+**Observed output**
+
+```text
+SQL checks passed for 7 daily groups and 3 categories
+```
+
+Separate CDC scenario on a new snapshot. The tuple shows active sales and cents after the additional change file.
+
+```bash
+python src/cdc.py
+```
+
+**Observed output**
+
+```text
+(7, 57874)
+```
 
 The main script writes to `output/`. Use a fresh directory with `--output` for a clean run. Both batches must use the same directory. The scenario script runs in memory.
 
