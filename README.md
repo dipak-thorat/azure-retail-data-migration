@@ -1,6 +1,6 @@
 # Retail sales migration and checkpoint recovery
 
-[![Pipeline checks](https://github.com/thoratdataengineer-gif/azure-retail-data-migration/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/thoratdataengineer-gif/azure-retail-data-migration/actions/workflows/ci.yml) · [Dipak Thorat](https://www.linkedin.com/in/dipak-thorat-12aug91/)
+[![Pipeline checks](https://github.com/dipak-thorat/azure-retail-data-migration/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dipak-thorat/azure-retail-data-migration/actions/workflows/ci.yml) · [Dipak Thorat](https://www.linkedin.com/in/dipak-thorat-12aug91/)
 
 **[Project flow and worked example](PROJECT_FLOW.md)** · Follow S001 from a corrected sale to a safe retry.
 
